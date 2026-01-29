@@ -7,10 +7,23 @@
   </head>
   <body>
     <output id="result"></output>
+
     <section id="operations"></section>
     <button onclick="shiftState()">Shift</button>
     <button onclick="toggleHistory()">History</button>
+
+    <section id="filters" hidden>
+      <select id="operationFilter">
+        <option value="">All operations</option>
+      </select>
+
+      <input id="inputFilter" type="number" placeholder="Filter by input" />
+
+      <button id="clearFilters">Clear</button>
+    </section>
+
     <section id="history" hidden></section>
+
     <script src="./script.js"></script>
   </body>
 </html>

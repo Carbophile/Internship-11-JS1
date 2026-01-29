@@ -125,6 +125,20 @@ const renderHistory = () => {
   historyEl.innerHTML = "";
 
   history
+    .filter(({ operation, input }) => {
+      if (filters.operation && operation !== filters.operation) {
+        return false;
+      }
+
+      if (filters.input !== null) {
+        if (Array.isArray(input)) {
+          return input.includes(filters.input);
+        }
+        return input === filters.input;
+      }
+
+      return true;
+    })
     .slice()
     .reverse()
     .forEach(({ input, operation, output, time }) => {
@@ -144,7 +158,58 @@ const renderHistory = () => {
 };
 
 const toggleHistory = () => {
-  historyEl.hidden = !historyEl.hidden;
+  const newState = !historyEl.hidden;
+
+  historyEl.hidden = newState;
+  filtersEl.hidden = newState;
+};
+
+const filters = {
+  operation: null,
+  input: null,
+};
+
+const filtersEl = document.querySelector("#filters");
+
+const setupOperationFilter = () => {
+  const select = document.querySelector("#operationFilter");
+
+  const labels = new Set();
+  operations.forEach((op) => {
+    labels.add(op.label);
+    labels.add(op.shiftLabel);
+  });
+
+  labels.forEach((label) => {
+    const option = document.createElement("option");
+    option.value = label;
+    option.textContent = label;
+    select.appendChild(option);
+  });
+
+  select.onchange = () => {
+    filters.operation = select.value || null;
+    renderHistory();
+  };
+};
+
+const inputFilterEl = document.querySelector("#inputFilter");
+
+inputFilterEl.oninput = () => {
+  const value = Number(inputFilterEl.value);
+  filters.input = Number.isNaN(value) ? null : value;
+  renderHistory();
+};
+
+document.querySelector("#clearFilters").onclick = () => {
+  filters.operation = null;
+  filters.input = null;
+
+  document.querySelector("#operationFilter").value = "";
+  document.querySelector("#inputFilter").value = "";
+
+  renderHistory();
 };
 
 setupOperations();
+setupOperationFilter();
