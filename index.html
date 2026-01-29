@@ -3,14 +3,27 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Internship-11-JS1</title>
+    <title>Calculator</title>
+    <style>
+      button {
+        margin: 2px;
+      }
+      #history {
+        margin-top: 10px;
+      }
+      .time {
+        color: gray;
+        font-size: 0.9em;
+      }
+    </style>
   </head>
   <body>
     <output id="result"></output>
 
     <section id="operations"></section>
-    <button onclick="shiftState()">Shift</button>
-    <button onclick="toggleHistory()">History</button>
+    <button id="shiftButton">Shift</button>
+    <button id="historyButton">History</button>
+    <button id="powerButton">OFF</button>
 
     <section id="filters" hidden>
       <select id="operationFilter">
@@ -18,7 +31,6 @@
       </select>
 
       <input id="inputFilter" type="number" placeholder="Filter by input" />
-
       <button id="clearFilters">Clear</button>
     </section>
 

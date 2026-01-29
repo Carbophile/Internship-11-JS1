@@ -1,3 +1,23 @@
+const MINUTE = 60_000;
+const HOUR = 3_600_000;
+const DAY = 86_400_000;
+
+const resultEl = document.querySelector("#result");
+const operationsEl = document.querySelector("#operations");
+const historyEl = document.querySelector("#history");
+const filtersEl = document.querySelector("#filters");
+const shiftButton = document.querySelector("#shiftButton");
+const historyButton = document.querySelector("#historyButton");
+const powerButton = document.querySelector("#powerButton");
+const operationFilterEl = document.querySelector("#operationFilter");
+const inputFilterEl = document.querySelector("#inputFilter");
+const clearFiltersButton = document.querySelector("#clearFilters");
+
+let shift = false;
+let powerOn = true;
+const history = [];
+const filters = { operation: null, input: null };
+
 const operations = [
   {
     label: "+",
@@ -5,11 +25,18 @@ const operations = [
     params: 2,
     shiftParams: 1,
     run: (a, b) => a + b,
-    shiftRun: (a) => {
-      if (a < 0) return NaN;
-      let result = 1;
-      for (let i = 2; i <= a; i++) result *= i;
-      return result;
+    shiftRun: (a) =>
+      a < 0
+        ? NaN
+        : Array.from({ length: a }, (_, i) => i + 1).reduce(
+            (acc, n) => acc * n,
+            1,
+          ),
+    getLabel(shift) {
+      return shift ? this.shiftLabel : this.label;
+    },
+    getParams(shift) {
+      return shift ? this.shiftParams : this.params;
     },
   },
   {
@@ -19,6 +46,12 @@ const operations = [
     shiftParams: 1,
     run: (a, b) => a - b,
     shiftRun: (a) => a ** 3,
+    getLabel(shift) {
+      return shift ? this.shiftLabel : this.label;
+    },
+    getParams(shift) {
+      return shift ? this.shiftParams : this.params;
+    },
   },
   {
     label: "x",
@@ -27,14 +60,26 @@ const operations = [
     shiftParams: 1,
     run: (a, b) => a * b,
     shiftRun: (a) => Math.log(a),
+    getLabel(shift) {
+      return shift ? this.shiftLabel : this.label;
+    },
+    getParams(shift) {
+      return shift ? this.shiftParams : this.params;
+    },
   },
   {
     label: "÷",
     shiftLabel: "√x",
     params: 2,
     shiftParams: 1,
-    run: (a, b) => a / b,
+    run: (a, b) => (b === 0 ? NaN : a / b),
     shiftRun: (a) => Math.sqrt(a),
+    getLabel(shift) {
+      return shift ? this.shiftLabel : this.label;
+    },
+    getParams(shift) {
+      return shift ? this.shiftParams : this.params;
+    },
   },
   {
     label: "x²",
@@ -43,28 +88,41 @@ const operations = [
     shiftParams: 1,
     run: (a) => a ** 2,
     shiftRun: (a) => Math.cbrt(a),
+    getLabel(shift) {
+      return shift ? this.shiftLabel : this.label;
+    },
+    getParams(shift) {
+      return shift ? this.shiftParams : this.params;
+    },
   },
 ];
 
-let shift = false;
-const history = [];
-
-const getInputs = (count) =>
-  Array.from({ length: count }, (_, i) =>
-    Number(prompt(`Enter number ${i + 1}:`)),
-  );
+const getInputs = (count) => {
+  const inputs = [];
+  for (let i = 0; i < count; i++) {
+    const val = prompt(`Enter number ${i + 1}:`);
+    if (val === null || val.trim() === "") return null;
+    const num = Number(val);
+    if (Number.isNaN(num)) return null;
+    inputs.push(num);
+  }
+  return inputs;
+};
 
 const executeOperation = (operation, isShift) => {
+  if (!powerOn) return;
+
   const fn = isShift ? operation.shiftRun : operation.run;
-  const paramCount = isShift ? operation.shiftParams : operation.params;
-  const label = isShift ? operation.shiftLabel : operation.label;
+  const paramCount = operation.getParams(isShift);
+  const label = operation.getLabel(isShift);
 
   const inputs = getInputs(paramCount);
-  let result = fn(...inputs);
+  if (!inputs) return;
 
+  let result = fn(...inputs);
   if (isNaN(result)) result = "undefined";
 
-  document.querySelector("#result").textContent = result;
+  resultEl.textContent = result;
 
   history.push({
     input: paramCount === 1 ? inputs[0] : inputs,
@@ -72,22 +130,17 @@ const executeOperation = (operation, isShift) => {
     output: result,
     time: Date.now(),
   });
-
   renderHistory();
 };
 
 const setupOperations = () => {
-  const buttons = document.querySelector("#operations");
-  buttons.innerHTML = "";
-
-  operations.forEach((operation) => {
+  operationsEl.innerHTML = "";
+  operations.forEach((op) => {
     const button = document.createElement("button");
-
-    button.textContent = shift ? operation.shiftLabel : operation.label;
-
-    button.onclick = () => executeOperation(operation, shift);
-
-    buttons.appendChild(button);
+    button.textContent = op.getLabel(shift);
+    button.onclick = () => executeOperation(op, shift);
+    button.disabled = !powerOn;
+    operationsEl.appendChild(button);
   });
 };
 
@@ -96,22 +149,86 @@ const shiftState = () => {
   setupOperations();
 };
 
-const historyEl = document.querySelector("#history");
+const toggleHistory = () => {
+  const newState = !historyEl.hidden;
+  historyEl.hidden = newState;
+  filtersEl.hidden = newState;
+};
 
 const getRelativeTime = (timestamp) => {
   const diff = Date.now() - timestamp;
+  if (diff < HOUR) return `${Math.floor(diff / MINUTE)}m ago`;
+  if (diff < DAY) return `${Math.floor(diff / HOUR)}h ago`;
+  return `${Math.floor(diff / DAY)}d ago`;
+};
 
-  const units = [
-    { limit: 3_600_000, divisor: 60_000, label: "m" },
-    { limit: 86_400_000, divisor: 3_600_000, label: "h" },
-    { limit: Infinity, divisor: 86_400_000, label: "d" },
-  ];
+const renderHistory = () => {
+  historyEl.innerHTML = "";
+  history
+    .filter(({ operation, input }) => {
+      if (filters.operation && operation !== filters.operation) return false;
+      if (filters.input !== null) {
+        if (Array.isArray(input)) return input.includes(filters.input);
+        return input === filters.input;
+      }
+      return true;
+    })
+    .slice()
+    .reverse()
+    .forEach(({ input, operation, output, time }) => {
+      const entry = document.createElement("div");
+      const inputText = Array.isArray(input) ? input.join(", ") : input;
+      entry.innerHTML = `${inputText} ${operation} = ${output} <span class="time" data-time="${time}">(${getRelativeTime(time)})</span>`;
+      historyEl.appendChild(entry);
+    });
+};
 
-  for (const { limit, divisor, label } of units) {
-    if (diff < limit) {
-      return `${Math.floor(diff / divisor)}${label} ago`;
-    }
+const setupOperationFilter = () => {
+  const labels = new Set();
+  operations.forEach((op) => {
+    labels.add(op.label);
+    labels.add(op.shiftLabel);
+  });
+  labels.forEach((label) => {
+    const option = document.createElement("option");
+    option.value = label;
+    option.textContent = label;
+    operationFilterEl.appendChild(option);
+  });
+
+  operationFilterEl.onchange = () => {
+    filters.operation = operationFilterEl.value || null;
+    renderHistory();
+  };
+};
+
+inputFilterEl.oninput = () => {
+  const val = Number(inputFilterEl.value);
+  filters.input = Number.isNaN(val) ? null : val;
+  renderHistory();
+};
+
+clearFiltersButton.onclick = () => {
+  filters.operation = null;
+  filters.input = null;
+  operationFilterEl.value = "";
+  inputFilterEl.value = "";
+  renderHistory();
+};
+
+powerButton.onclick = () => {
+  powerOn = !powerOn;
+  powerButton.textContent = powerOn ? "OFF" : "ON";
+  resultEl.textContent = "";
+  if (!powerOn) {
+    history.length = 0;
+    renderHistory();
+    historyEl.hidden = true;
+    filtersEl.hidden = true;
   }
+  setupOperations();
+  shiftButton.disabled = !powerOn;
+  historyButton.disabled = !powerOn;
 };
 
 setInterval(() => {
@@ -119,97 +236,12 @@ setInterval(() => {
     const time = Number(el.dataset.time);
     el.textContent = `(${getRelativeTime(time)})`;
   });
-}, 60_000);
+}, MINUTE);
 
-const renderHistory = () => {
-  historyEl.innerHTML = "";
+document.addEventListener("DOMContentLoaded", () => {
+  setupOperations();
+  setupOperationFilter();
 
-  history
-    .filter(({ operation, input }) => {
-      if (filters.operation && operation !== filters.operation) {
-        return false;
-      }
-
-      if (filters.input !== null) {
-        if (Array.isArray(input)) {
-          return input.includes(filters.input);
-        }
-        return input === filters.input;
-      }
-
-      return true;
-    })
-    .slice()
-    .reverse()
-    .forEach(({ input, operation, output, time }) => {
-      const entry = document.createElement("div");
-
-      const inputText = Array.isArray(input) ? input.join(", ") : input;
-
-      entry.innerHTML = `
-        ${inputText} ${operation} = ${output}
-        <span class="time" data-time="${time}">
-          (${getRelativeTime(time)})
-        </span>
-      `;
-
-      historyEl.appendChild(entry);
-    });
-};
-
-const toggleHistory = () => {
-  const newState = !historyEl.hidden;
-
-  historyEl.hidden = newState;
-  filtersEl.hidden = newState;
-};
-
-const filters = {
-  operation: null,
-  input: null,
-};
-
-const filtersEl = document.querySelector("#filters");
-
-const setupOperationFilter = () => {
-  const select = document.querySelector("#operationFilter");
-
-  const labels = new Set();
-  operations.forEach((op) => {
-    labels.add(op.label);
-    labels.add(op.shiftLabel);
-  });
-
-  labels.forEach((label) => {
-    const option = document.createElement("option");
-    option.value = label;
-    option.textContent = label;
-    select.appendChild(option);
-  });
-
-  select.onchange = () => {
-    filters.operation = select.value || null;
-    renderHistory();
-  };
-};
-
-const inputFilterEl = document.querySelector("#inputFilter");
-
-inputFilterEl.oninput = () => {
-  const value = Number(inputFilterEl.value);
-  filters.input = Number.isNaN(value) ? null : value;
-  renderHistory();
-};
-
-document.querySelector("#clearFilters").onclick = () => {
-  filters.operation = null;
-  filters.input = null;
-
-  document.querySelector("#operationFilter").value = "";
-  document.querySelector("#inputFilter").value = "";
-
-  renderHistory();
-};
-
-setupOperations();
-setupOperationFilter();
+  shiftButton.onclick = shiftState;
+  historyButton.onclick = toggleHistory;
+});
