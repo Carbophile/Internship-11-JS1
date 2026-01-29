@@ -72,6 +72,8 @@ const executeOperation = (operation, isShift) => {
     output: result,
     time: Date.now(),
   });
+
+  renderHistory();
 };
 
 const setupOperations = () => {
@@ -92,6 +94,57 @@ const setupOperations = () => {
 const shiftState = () => {
   shift = !shift;
   setupOperations();
+};
+
+const historyEl = document.querySelector("#history");
+
+const getRelativeTime = (timestamp) => {
+  const diff = Date.now() - timestamp;
+
+  const units = [
+    { limit: 3_600_000, divisor: 60_000, label: "m" },
+    { limit: 86_400_000, divisor: 3_600_000, label: "h" },
+    { limit: Infinity, divisor: 86_400_000, label: "d" },
+  ];
+
+  for (const { limit, divisor, label } of units) {
+    if (diff < limit) {
+      return `${Math.floor(diff / divisor)}${label} ago`;
+    }
+  }
+};
+
+setInterval(() => {
+  document.querySelectorAll("#history .time").forEach((el) => {
+    const time = Number(el.dataset.time);
+    el.textContent = `(${getRelativeTime(time)})`;
+  });
+}, 60_000);
+
+const renderHistory = () => {
+  historyEl.innerHTML = "";
+
+  history
+    .slice()
+    .reverse()
+    .forEach(({ input, operation, output, time }) => {
+      const entry = document.createElement("div");
+
+      const inputText = Array.isArray(input) ? input.join(", ") : input;
+
+      entry.innerHTML = `
+        ${inputText} ${operation} = ${output}
+        <span class="time" data-time="${time}">
+          (${getRelativeTime(time)})
+        </span>
+      `;
+
+      historyEl.appendChild(entry);
+    });
+};
+
+const toggleHistory = () => {
+  historyEl.hidden = !historyEl.hidden;
 };
 
 setupOperations();
