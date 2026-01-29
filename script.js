@@ -89,4 +89,9 @@ const setupOperations = () => {
   });
 };
 
+const shiftState = () => {
+  shift = !shift;
+  setupOperations();
+};
+
 setupOperations();
