@@ -15,4 +15,12 @@ const operations = [
       return result;
     },
   },
+  {
+    label: "-",
+    shiftLabel: "x³",
+    params: 2,
+    shiftParams: 1,
+    run: (a, b) => a - b,
+    shiftRun: (a) => a ** 3,
+  },
 ];
