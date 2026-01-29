@@ -23,4 +23,12 @@ const operations = [
     run: (a, b) => a - b,
     shiftRun: (a) => a ** 3,
   },
+  {
+    label: "x",
+    shiftLabel: "log",
+    params: 2,
+    shiftParams: 1,
+    run: (a, b) => a * b,
+    shiftRun: (a) => Math.log(a),
+  },
 ];
