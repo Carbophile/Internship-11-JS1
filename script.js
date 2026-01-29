@@ -31,4 +31,12 @@ const operations = [
     run: (a, b) => a * b,
     shiftRun: (a) => Math.log(a),
   },
+  {
+    label: "÷",
+    shiftLabel: "√x",
+    params: 2,
+    shiftParams: 1,
+    run: (a, b) => a / b,
+    shiftRun: (a) => Math.sqrt(a),
+  },
 ];
